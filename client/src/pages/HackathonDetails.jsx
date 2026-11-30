@@ -11,6 +11,7 @@ import InputField from '../components/ui/InputField';
 import Tooltip from '../components/ui/Tooltip';
 import { Grid, Section, Container } from '../components/ui/Layout';
 import { CardSkeleton } from '../components/ui/Skeleton';
+import { getHackathonStatusInfo } from '../utils/hackathonStatus';
 
 const HackathonDetails = () => {
     const { id } = useParams();
@@ -154,8 +155,8 @@ const HackathonDetails = () => {
         weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
     });
 
-    const isEnded = new Date(hackathon.endDate) < new Date();
-    const isActive = new Date(hackathon.startDate) <= new Date() && !isEnded;
+    const statusInfo = getHackathonStatusInfo(hackathon);
+    const { isActive, isEnded, isUpcoming, variant: statusVariant, label: statusLabel } = statusInfo;
 
     return (
         <div className="min-h-screen bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] pt-12 pb-24">
@@ -175,8 +176,8 @@ const HackathonDetails = () => {
                     </div>
 
                     <div className="flex gap-3 mb-6">
-                        <Badge variant={isActive ? 'success' : isEnded ? 'default' : 'primary'}>
-                            {isActive ? 'ACTIVE' : isEnded ? 'ENDED' : 'UPCOMING'}
+                        <Badge variant={statusVariant}>
+                            {statusLabel.toUpperCase()}
                         </Badge>
                         <Badge variant="secondary">
                             {hackathon.difficulty || 'Intermediate'}

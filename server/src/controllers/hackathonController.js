@@ -71,15 +71,27 @@ export const getHackathons = async (req, res) => {
         if (theme && theme !== 'All') query.theme = theme;
         if (difficulty && difficulty !== 'All') query.difficulty = difficulty;
 
-        // Status Filter (Dynamic based on Date)
+        // Status Filter (Dynamic based on Date and Active Rounds)
         const now = new Date();
+        const startOfDay = new Date(now);
+        startOfDay.setUTCHours(0, 0, 0, 0);
+
         if (status === 'upcoming') {
             query.startDate = { $gt: now };
+            query['rounds.status'] = { $nin: ['open', 'judging'] };
         } else if (status === 'active') {
-            query.startDate = { $lte: now };
-            query.endDate = { $gte: now };
+            query.$or = [
+                {
+                    startDate: { $lte: now },
+                    endDate: { $gte: startOfDay }
+                },
+                { 'rounds.status': { $in: ['open', 'judging'] } },
+                { status: { $in: ['active', 'ongoing'] } }
+            ];
         } else if (status === 'past') {
-            query.endDate = { $lt: now };
+            query.endDate = { $lt: startOfDay };
+            query['rounds.status'] = { $nin: ['open', 'judging'] };
+            query.status = { $nin: ['active', 'ongoing'] };
         }
 
         // Sorting

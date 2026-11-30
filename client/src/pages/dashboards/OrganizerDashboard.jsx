@@ -16,36 +16,9 @@ import { Grid, Section } from '../../components/ui/Layout';
 import { CardContent, CardTitle } from '../../components/ui/Card';
 import InputField from '../../components/ui/InputField';
 import SelectField from '../../components/ui/SelectField';
+import { getHackathonStatusInfo } from '../../utils/hackathonStatus';
 
-export const getHackathonStatus = (event) => {
-    if (!event) return 'active';
-
-    if (event.status === 'completed' || event.status === 'ended') {
-        return 'completed';
-    }
-
-    // If rounds exist and any round is actively open or in judging
-    const hasLiveRound = event.rounds?.some(r => r.status === 'open' || r.status === 'judging');
-    if (hasLiveRound) {
-        return 'active';
-    }
-
-    const now = new Date();
-    const start = event.startDate ? new Date(event.startDate) : null;
-    const end = event.endDate ? new Date(event.endDate) : null;
-
-    if (end && now > end) {
-        return 'completed';
-    }
-    if (start && now < start) {
-        return 'upcoming';
-    }
-    if (start && end && now >= start && now <= end) {
-        return 'active';
-    }
-
-    return event.status || 'active';
-};
+export const getHackathonStatus = (event) => getHackathonStatusInfo(event).status;
 
 export default function OrganizerDashboard() {
     const { user } = useContext(AuthContext);
