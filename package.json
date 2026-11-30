@@ -1,0 +1,27 @@
+{
+  "name": "hackflowai",
+  "version": "1.0.0",
+  "description": "Hackflow AI hackathon script",
+  "main": "create_hackathon.js",
+  "scripts": {
+    "start": "node create_hackathon.js"
+  },
+  "author": "",
+  "license": "MIT",
+  "directories": {
+    "doc": "docs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tushar3260/hackflowAI.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/tushar3260/hackflowAI/issues"
+  },
+  "homepage": "https://github.com/tushar3260/hackflowAI#readme",
+  "dependencies": {
+    "axios": "^1.21.1"
+  }
+}

@@ -2,7 +2,6 @@ import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, Users, Trophy, ArrowRight, Tag, Clock } from 'lucide-react';
 import Badge from './Badge';
-import { getHackathonStatusInfo } from '../../utils/hackathonStatus';
 
 const HackathonCard = ({ hackathon }) => {
     const { _id, title, description, theme, startDate, endDate, difficulty, participants } = hackathon;
@@ -11,15 +10,18 @@ const HackathonCard = ({ hackathon }) => {
     const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
     const [isHovered, setIsHovered] = useState(false);
 
-    const statusInfo = getHackathonStatusInfo(hackathon);
-    const { isActive, isUpcoming, isEnded, variant: statusVariant, label: statusLabel } = statusInfo;
-
     const start = new Date(startDate);
     const end = new Date(endDate);
-    if (end.getUTCHours() === 0 && end.getUTCMinutes() === 0) {
-        end.setUTCHours(23, 59, 59, 999);
-    }
     const now = new Date();
+
+    const isActive = end > now && start <= now;
+    const isUpcoming = start > now;
+    const isEnded = end < now;
+
+    let statusVariant = 'default';
+    let statusLabel = 'Ended';
+    if (isActive) { statusVariant = 'success'; statusLabel = 'Live'; }
+    else if (isUpcoming) { statusVariant = 'primary'; statusLabel = 'Upcoming'; }
 
     const prize = hackathon.prize || "₹50,000 Prize Pool";
 
