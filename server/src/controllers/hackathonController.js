@@ -234,7 +234,7 @@ export const inviteJudge = async (req, res) => {
         });
 
         // Send Email
-        const frontendUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+        const frontendUrl = process.env.CLIENT_URL ;
         const acceptUrl = `${frontendUrl}/judge-invite/accept?token=${rawToken}`;
 
         await sendEmail({
