@@ -22,6 +22,7 @@ export const AuthProvider = ({ children }) => {
                 if (decoded.exp * 1000 < Date.now()) {
                     localStorage.removeItem('token');
                     setUser(null);
+                    setLoading(false);
                 } else {
                     // Ideally, we would fetch the user from the backend here to ensure validity
                     // For now, we'll optimistically set the user based on the token or stored user data
@@ -31,6 +32,7 @@ export const AuthProvider = ({ children }) => {
             } catch (err) {
                 localStorage.removeItem('token');
                 setUser(null);
+                setLoading(false);
             }
         } else {
             setLoading(false);

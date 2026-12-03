@@ -30,12 +30,14 @@ export default function Register() {
 
     const onSubmit = async (e) => {
         e.preventDefault();
+        const params = new URLSearchParams(window.location.search);
+        const returnTo = params.get('returnTo');
         const result = await register(name, email, password, role);
         if (result.success) {
             if (result.message === 'OTP_SENT') {
-                navigate('/verify-email', { state: { email } });
+                navigate('/verify-email', { state: { email, returnTo } });
             } else {
-                navigate('/dashboard');
+                navigate(returnTo || '/dashboard');
             }
         }
     };
@@ -142,7 +144,9 @@ export default function Register() {
                                 onSuccess={async (credentialResponse) => {
                                     const success = await googleLogin(credentialResponse.credential);
                                     if (success) {
-                                        navigate('/dashboard');
+                                        const params = new URLSearchParams(window.location.search);
+                                        const returnTo = params.get('returnTo');
+                                        navigate(returnTo || '/dashboard');
                                     }
                                 }}
                                 onError={() => {

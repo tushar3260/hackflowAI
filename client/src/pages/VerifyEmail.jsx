@@ -35,7 +35,8 @@ export default function VerifyEmail() {
 
         const result = await verifyEmail(email, otp);
         if (result.success) {
-            navigate('/dashboard');
+            const returnTo = location.state?.returnTo;
+            navigate(returnTo || '/dashboard');
         } else {
             setMessage(result.message);
             setMessageType('error');

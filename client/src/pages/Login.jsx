@@ -62,7 +62,23 @@ export default function Login() {
                 <CardContent>
                     {error && (
                         <div className="bg-[rgba(var(--color-danger-rgb),0.1)] border border-[rgba(var(--color-danger-rgb),0.2)] text-[var(--color-danger)] px-4 py-3 rounded-[var(--radius-md)] mb-6 text-sm text-center font-medium">
-                            {error}
+                            {error === 'EMAIL_NOT_VERIFIED' ? (
+                                <div className="space-y-2">
+                                    <p>Your email address is not verified yet.</p>
+                                    <Link
+                                        to="/verify-email"
+                                        state={{
+                                            email: email.trim(),
+                                            returnTo: new URLSearchParams(window.location.search).get('returnTo')
+                                        }}
+                                        className="inline-block text-[var(--color-primary)] underline font-semibold"
+                                    >
+                                        Verify your email now
+                                    </Link>
+                                </div>
+                            ) : (
+                                error
+                            )}
                         </div>
                     )}
 
@@ -141,7 +157,13 @@ export default function Login() {
                     <div className="mt-8 pt-6 border-t border-[rgba(255,255,255,0.05)] text-center text-sm">
                         <p className="text-[var(--color-text-secondary)]">
                             Don't have an account?{' '}
-                            <Link to="/register" className="text-[var(--color-primary)] hover:text-[var(--color-primary-hover)] font-bold transition-colors">
+                            <Link
+                                to={(() => {
+                                    const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+                                    return returnTo ? `/register?returnTo=${encodeURIComponent(returnTo)}` : '/register';
+                                })()}
+                                className="text-[var(--color-primary)] hover:text-[var(--color-primary-hover)] font-bold transition-colors"
+                            >
                                 Sign up
                             </Link>
                         </p>
