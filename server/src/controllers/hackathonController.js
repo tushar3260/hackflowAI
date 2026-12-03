@@ -2,9 +2,11 @@ import Hackathon from '../models/Hackathon.js';
 import User from '../models/User.js';
 import Team from '../models/Team.js';
 import Submission from '../models/Submission.js';
+import Evaluation from '../models/Evaluation.js';
 import JudgeInvitation from '../models/JudgeInvitation.js';
 import crypto from 'crypto';
 import { sendEmail } from '../utils/emailService.js';
+import { buildJudgeInvitationTemplate } from '../utils/emailTemplates.js';
 
 // @desc    Create new hackathon
 // @route   POST /api/hackathons
@@ -12,6 +14,14 @@ import { sendEmail } from '../utils/emailService.js';
 export const createHackathon = async (req, res) => {
     try {
         const { title, description, theme, startDate, endDate, rounds } = req.body;
+
+        if (!title || !description || !theme || !startDate || !endDate) {
+            return res.status(400).json({ message: 'Please provide title, description, theme, startDate, and endDate' });
+        }
+
+        if (new Date(endDate) < new Date(startDate)) {
+            return res.status(400).json({ message: 'End date cannot be earlier than start date' });
+        }
 
         // Validation: Check total weightage
         if (rounds && rounds.length > 0) {
@@ -148,10 +158,41 @@ export const updateHackathon = async (req, res) => {
             return res.status(403).json({ message: 'FORBIDDEN_NOT_OWNER: You can only manage hackathons you created.' });
         }
 
-        // Add validation logic here similar to create if rounds are being updated
-        // For brevity, assuming full object replacement or specific handling
+        // Validate dates if both provided
+        const effectiveStart = req.body.startDate || hackathon.startDate;
+        const effectiveEnd = req.body.endDate || hackathon.endDate;
+        if (new Date(effectiveEnd) < new Date(effectiveStart)) {
+            return res.status(400).json({ message: 'End date cannot be earlier than start date' });
+        }
 
-        const updatedHackathon = await Hackathon.findByIdAndUpdate(req.params.id, req.body, {
+        // Validate rounds if provided
+        if (req.body.rounds && req.body.rounds.length > 0) {
+            const totalWeightage = req.body.rounds.reduce((sum, round) => sum + Number(round.weightagePercent), 0);
+            if (totalWeightage !== 100) {
+                return res.status(400).json({ message: `Total round weightage must be 100%. Current: ${totalWeightage}%` });
+            }
+
+            for (const round of req.body.rounds) {
+                if (round.criteria && round.criteria.length > 0) {
+                    const criteriaSum = round.criteria.reduce((sum, c) => sum + Number(c.maxMarks), 0);
+                    if (criteriaSum !== Number(round.maxScore)) {
+                        return res.status(400).json({
+                            message: `Round "${round.name}" maxScore (${round.maxScore}) does not match sum of criteria marks (${criteriaSum})`
+                        });
+                    }
+                }
+            }
+        }
+
+        const allowedFields = ['title', 'description', 'theme', 'startDate', 'endDate', 'difficulty', 'rounds', 'status', 'isActive'];
+        const updates = {};
+        for (const field of allowedFields) {
+            if (req.body[field] !== undefined) {
+                updates[field] = req.body[field];
+            }
+        }
+
+        const updatedHackathon = await Hackathon.findByIdAndUpdate(req.params.id, updates, {
             new: true,
             runValidators: true
         });
@@ -191,7 +232,12 @@ export const deleteHackathon = async (req, res) => {
 // @access  Private (Organizer)
 export const inviteJudge = async (req, res) => {
     try {
-        const { email } = req.body;
+        const rawEmail = req.body?.email;
+        if (!rawEmail || typeof rawEmail !== 'string' || !rawEmail.trim()) {
+            return res.status(400).json({ message: 'Please provide a valid judge email address' });
+        }
+
+        const email = rawEmail.toLowerCase().trim();
         const hackathon = await Hackathon.findById(req.params.id);
 
         if (!hackathon) return res.status(404).json({ message: 'Hackathon not found' });
@@ -201,22 +247,40 @@ export const inviteJudge = async (req, res) => {
             return res.status(403).json({ message: 'FORBIDDEN_NOT_OWNER: You can only manage hackathons you created.' });
         }
 
+        const rawFrontendUrl = process.env.FRONTEND_URL || process.env.CLIENT_URL;
+        const frontendUrl = rawFrontendUrl ? rawFrontendUrl.trim().replace(/\/+$/, '') : '';
+        if (!frontendUrl) {
+            return res.status(500).json({
+                message: 'Frontend URL is not configured on the server (FRONTEND_URL / CLIENT_URL).'
+            });
+        }
+
         // Check if judge already added
         const existingJudge = await User.findOne({ email });
-        if (existingJudge && hackathon.judges.includes(existingJudge._id)) {
+        if (existingJudge && hackathon.judges.some(j => j.toString() === existingJudge._id.toString())) {
             return res.status(400).json({ message: 'Judge already added to this hackathon' });
         }
 
-        // Check for existing pending invite
+        // Mark any expired pending invites as expired so the judge can be re-invited
+        await JudgeInvitation.updateMany(
+            {
+                hackathon: hackathon._id,
+                judgeEmail: email,
+                status: 'pending',
+                expiresAt: { $lte: Date.now() }
+            },
+            { $set: { status: 'expired' } }
+        );
+
+        // Check for existing active pending invite
         const pendingInvite = await JudgeInvitation.findOne({
             hackathon: hackathon._id,
             judgeEmail: email,
-            status: 'pending'
+            status: 'pending',
+            expiresAt: { $gt: Date.now() }
         });
 
         if (pendingInvite) {
-            // Option: Resend email or error? Let's error for now or update expiry + resend
-            // For simplicity, just say invite already sent.
             return res.status(400).json({ message: 'Invitation already sent to this email' });
         }
 
@@ -225,7 +289,7 @@ export const inviteJudge = async (req, res) => {
         const inviteToken = crypto.createHash('sha256').update(rawToken).digest('hex');
 
         // Create Invitation
-        await JudgeInvitation.create({
+        const invitation = await JudgeInvitation.create({
             hackathon: hackathon._id,
             organizer: req.user.id,
             judgeEmail: email,
@@ -233,25 +297,35 @@ export const inviteJudge = async (req, res) => {
             expiresAt: Date.now() + 48 * 60 * 60 * 1000 // 48 hours
         });
 
-        // Send Email
-        const frontendUrl = process.env.CLIENT_URL ;
         const acceptUrl = `${frontendUrl}/judge-invite/accept?token=${rawToken}`;
 
-        await sendEmail({
-            to: email,
-            subject: `Invitation to Judge: ${hackathon.title}`,
-            html: `
-                <h3>You have been invited to judge <strong>${hackathon.title}</strong></h3>
-                <p>Organizer: ${req.user.name}</p>
-                <p>This invitation expires in 48 hours.</p>
-                <a href="${acceptUrl}" style="padding: 10px 20px; background-color: #4F46E5; color: white; text-decoration: none; border-radius: 5px;">Accept Invitation</a>
-                <p>Or click this link: <a href="${acceptUrl}">${acceptUrl}</a></p>
-            `
-        });
+        try {
+            const emailTemplate = buildJudgeInvitationTemplate({
+                hackathonTitle: hackathon.title,
+                organizerName: req.user.name,
+                acceptUrl,
+                expiresInHours: 48,
+                hackathonTheme: hackathon.theme,
+                startDate: hackathon.startDate,
+                endDate: hackathon.endDate
+            });
+
+            await sendEmail({
+                to: email,
+                ...emailTemplate
+            });
+        } catch (emailError) {
+            // Roll back the pending invitation if email delivery fails so organizer can retry
+            await JudgeInvitation.findByIdAndDelete(invitation._id);
+            console.error('❌ Judge Invitation Email Failed:', emailError.message);
+            return res.status(500).json({
+                message: 'Failed to send judge invitation email. Please try again later.'
+            });
+        }
 
         res.status(200).json({ message: `Invitation sent to ${email}` });
     } catch (error) {
-        console.error('Invite Error:', error);
+        console.error('Invite Error:', error.message);
         res.status(500).json({ message: error.message });
     }
 };
@@ -262,7 +336,11 @@ export const inviteJudge = async (req, res) => {
 export const acceptJudgeInvite = async (req, res) => {
     try {
         const { token } = req.body;
-        const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+        if (!token || typeof token !== 'string' || !token.trim()) {
+            return res.status(400).json({ message: 'Invitation token is required' });
+        }
+
+        const hashedToken = crypto.createHash('sha256').update(token.trim()).digest('hex');
 
         const invitation = await JudgeInvitation.findOne({
             inviteToken: hashedToken,
@@ -274,8 +352,8 @@ export const acceptJudgeInvite = async (req, res) => {
             return res.status(400).json({ message: 'Invalid or expired invitation' });
         }
 
-        // Check if logged in user email matches invite email
-        if (req.user.email !== invitation.judgeEmail) {
+        // Check if logged in user email matches invite email (case-insensitive)
+        if (req.user.email.toLowerCase().trim() !== invitation.judgeEmail.toLowerCase().trim()) {
             return res.status(403).json({ message: 'This invitation was sent to a different email address.' });
         }
 
@@ -290,7 +368,7 @@ export const acceptJudgeInvite = async (req, res) => {
         }
 
         // Add judge if not already added
-        if (!hackathon.judges.includes(req.user.id)) {
+        if (!hackathon.judges.some(j => j.toString() === req.user.id)) {
             hackathon.judges.push(req.user.id);
             await hackathon.save();
         }
@@ -303,7 +381,7 @@ export const acceptJudgeInvite = async (req, res) => {
         res.status(200).json({ message: 'Invitation accepted successfully', hackathonId: hackathon._id });
 
     } catch (error) {
-        console.error('Accept Invite Error:', error);
+        console.error('Accept Invite Error:', error.message);
         res.status(500).json({ message: error.message });
     }
 };
@@ -466,25 +544,18 @@ export const getJudgeStats = async (req, res) => {
         // Actually, let's try to load Evaluation model dynamically or just count what we can. 
         // For "Pending", it's (Total Submissions in Assigned Hackathons) - (Submissions Evaluated by Me).
 
-        const submissions = await Submission.find({ hackathon: { $in: hackathonIds } });
+        const submissions = await Submission.find({ hackathon: { $in: hackathonIds } }).select('_id');
         const totalSubmissions = submissions.length;
+        const submissionIds = submissions.map(s => s._id);
 
-        // Count how many I have evaluated.
-        // I need to check `Evaluation` collection.
-        // Since I cannot import it easily without checking if it exists, I'll rely on `Submission` having a list of judges who evaluated it? 
-        // Or better, I will assume a simpler "Assigned Hackathons" count for now if strictly "real data" is hard without that model.
-        // BUT user wants "Real Data". 
-        // Let's defer "Completed/Pending" logic to be strictly based on Hackathon count if Evaluation is complex, OR try to do it right.
-
-        // Optimization: Just return assigned hackathons count and maybe sum of their submissions as "Pending Reviews" for now.
-        // To be safer without breaking, I'll count Total Submissions in my hackathons as "Pending" (roughly).
-
-        const completedReviews = 0; // Placeholder until Evaluation model is linked
-        const pendingReviews = totalSubmissions;
+        const completedReviews = submissionIds.length > 0
+            ? await Evaluation.countDocuments({ judge: userId, submission: { $in: submissionIds } })
+            : 0;
+        const pendingReviews = Math.max(0, totalSubmissions - completedReviews);
 
         res.status(200).json({
             assigned: assignedCount,
-            completed: completedReviews, // To be refined
+            completed: completedReviews,
             pending: pendingReviews
         });
 

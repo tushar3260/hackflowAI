@@ -2,10 +2,9 @@ import Hackathon from '../models/Hackathon.js';
 
 export const judgeHackathonGuard = async (req, res, next) => {
     try {
-        // 1. Verify Role
-        if (req.user.role !== 'judge') {
-            // Fallback if basic auth middleware didn't catch it, though authorize('judge') usually does.
-            return res.status(403).json({ message: 'Access denied. Judges only.' });
+        // 1. Verify Role (Judges or owning Organizer)
+        if (!['judge', 'organizer'].includes(req.user.role)) {
+            return res.status(403).json({ message: 'Access denied. Judges or organizers only.' });
         }
 
         // 2. Identify Hackathon
@@ -23,11 +22,16 @@ export const judgeHackathonGuard = async (req, res, next) => {
             return res.status(404).json({ message: 'Hackathon not found' });
         }
 
-        // 3. Verify Assignment
-        const isAssigned = hackathon.judges.some(judgeId => judgeId.toString() === req.user.id);
-
-        if (!isAssigned) {
-            return res.status(403).json({ message: 'You are not an assigned judge for this hackathon.' });
+        // 3. Verify Assignment or Ownership
+        if (req.user.role === 'organizer') {
+            if (hackathon.createdBy.toString() !== req.user.id) {
+                return res.status(403).json({ message: 'Not authorized for this hackathon.' });
+            }
+        } else {
+            const isAssigned = hackathon.judges.some(judgeId => judgeId.toString() === req.user.id);
+            if (!isAssigned) {
+                return res.status(403).json({ message: 'You are not an assigned judge for this hackathon.' });
+            }
         }
 
         // Attach hackathon to req for downstream use if needed
