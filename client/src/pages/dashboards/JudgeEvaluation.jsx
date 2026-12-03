@@ -172,7 +172,7 @@ export default function JudgeEvaluation() {
     // Handle both populated objects and ID strings
     const isAssigned = hackathon.judges.some(j => {
         const jId = typeof j === 'string' ? j : j._id;
-        return jId === user?._id;
+        return jId === (user?._id || user?.id);
     });
 
     if (!isAssigned) {

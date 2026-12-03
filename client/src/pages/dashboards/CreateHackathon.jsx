@@ -12,6 +12,17 @@ import SelectField from '../../components/ui/SelectField';
 import Badge from '../../components/ui/Badge';
 import { Grid, Section, Container } from '../../components/ui/Layout';
 
+const formatDateTimeLocal = (value) => {
+    if (!value) return '';
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+        return value;
+    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
 export default function CreateHackathon() {
     const { user } = useContext(AuthContext);
     const navigate = useNavigate();
@@ -48,13 +59,15 @@ export default function CreateHackathon() {
 
     // Fetch data if Edit Mode
     useEffect(() => {
-        if (isEditMode) {
+        if (isEditMode && user) {
             const fetchHackathon = async () => {
                 try {
                     const { data } = await api.get(`/hackathons/${id}`);
 
                     // Ownership check
-                    if (data.createdBy?._id !== user?._id && data.createdBy !== user?._id) {
+                    const currentUserId = user?._id || user?.id;
+                    const ownerId = data.createdBy?._id || data.createdBy;
+                    if (ownerId !== currentUserId) {
                         setError('You are not authorized to edit this hackathon. Only the creator can perform this action.');
                         setLoading(false);
                         return;
@@ -77,7 +90,7 @@ export default function CreateHackathon() {
             };
             fetchHackathon();
         }
-    }, [isEditMode, id]);
+    }, [isEditMode, id, user]);
 
     const handleInputChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -179,12 +192,21 @@ export default function CreateHackathon() {
         setError(null);
 
         // Validation
+        if (formData.startDate && formData.endDate && new Date(formData.endDate) < new Date(formData.startDate)) {
+            setError('End date cannot be earlier than start date');
+            return;
+        }
+
         if (totalWeightage !== 100) {
             setError(`Total weightage must be 100%. Current: ${totalWeightage}%`);
             return;
         }
 
         for (const round of rounds) {
+            if (round.startTime && round.endTime && new Date(round.endTime) <= new Date(round.startTime)) {
+                setError(`Round "${round.name}" end time must be after its start time`);
+                return;
+            }
             const criteriaSum = round.criteria.reduce((sum, c) => sum + Number(c.maxMarks), 0);
             if (criteriaSum !== Number(round.maxScore)) {
                 setError(`Round "${round.name}" Max Score (${round.maxScore}) must equal sum of criteria marks (${criteriaSum})`);
@@ -201,10 +223,12 @@ export default function CreateHackathon() {
                 }
             };
 
-            // Re-index rounds to ensure sequential, unique orders
+            // Re-index rounds to ensure sequential, unique orders and convert local datetimes to ISO
             const sanitizedRounds = rounds.map((r, i) => ({
                 ...r,
-                order: i + 1
+                order: i + 1,
+                startTime: r.startTime ? new Date(r.startTime).toISOString() : undefined,
+                endTime: r.endTime ? new Date(r.endTime).toISOString() : undefined
             }));
 
             const payload = {
@@ -369,7 +393,7 @@ export default function CreateHackathon() {
                                             <InputField
                                                 label="Start Time"
                                                 type="datetime-local"
-                                                value={round.startTime ? new Date(round.startTime).toISOString().slice(0, 16) : ''}
+                                                value={formatDateTimeLocal(round.startTime)}
                                                 onChange={(e) => updateRound(rIndex, 'startTime', e.target.value)}
                                             />
                                         </div>
@@ -377,7 +401,7 @@ export default function CreateHackathon() {
                                             <InputField
                                                 label="End Time"
                                                 type="datetime-local"
-                                                value={round.endTime ? new Date(round.endTime).toISOString().slice(0, 16) : ''}
+                                                value={formatDateTimeLocal(round.endTime)}
                                                 onChange={(e) => updateRound(rIndex, 'endTime', e.target.value)}
                                             />
                                         </div>
@@ -466,7 +490,7 @@ export default function CreateHackathon() {
                                                     <>
                                                         <div>
                                                             <InputField
-                                                                label={`Judge Weight (${Math.round((round.judgeWeight || 0.7) * 100)}%)`}
+                                                                label={`Judge Weight (${Math.round((round.judgeWeight ?? 0.7) * 100)}%)`}
                                                                 type="range"
                                                                 min="0"
                                                                 max="1"
@@ -481,7 +505,7 @@ export default function CreateHackathon() {
                                                         </div>
                                                         <div>
                                                             <InputField
-                                                                label={`AI Weight (${Math.round((round.aiWeight || 0.3) * 100)}%)`}
+                                                                label={`AI Weight (${Math.round((round.aiWeight ?? 0.3) * 100)}%)`}
                                                                 type="range"
                                                                 min="0"
                                                                 max="1"

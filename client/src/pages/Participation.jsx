@@ -88,7 +88,7 @@ export default function Participation() {
     // Calculate Progress & Active Step
     const completedRounds = rounds.filter(r => r.submission).length;
     const totalRounds = rounds.length;
-    const progressPercent = Math.round((completedRounds / totalRounds) * 100);
+    const progressPercent = totalRounds > 0 ? Math.round((completedRounds / totalRounds) * 100) : 0;
 
     // Compute UI Guidance Step Index
     // Steps: 0: Join Team, 1: Complete Profile, 2: Submit Round, 3: Wait for Judging, 4: View Leaderboard

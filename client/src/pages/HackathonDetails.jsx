@@ -142,8 +142,10 @@ const HackathonDetails = () => {
         </div>
     );
 
-    // Safe Authorization Logic
-    const isOrganizer = user && hackathon.createdBy && (user.role === 'organizer' || hackathon.createdBy._id === user._id);
+    // Safe Authorization Logic (only show Edit to the actual hackathon creator)
+    const currentUserId = user?._id || user?.id;
+    const creatorId = hackathon.createdBy?._id || hackathon.createdBy;
+    const isOrganizer = Boolean(currentUserId && creatorId && creatorId === currentUserId);
     const isParticipant = user && user.role === 'participant';
     const activeLeaderboard = hackathon.leaderboardPublished !== false; // Assuming default true for now or public view
 

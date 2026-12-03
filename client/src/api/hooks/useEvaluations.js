@@ -17,7 +17,7 @@ export const useEvaluations = (submissionId = null) => {
             const config = {
                 headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
             };
-            const { data } = await api.get(`/evaluate/submission/${submissionId}`, config);
+            const { data } = await api.get(`/evaluations/submission/${submissionId}`, config);
             setEvaluations(data.data || []);
             setError(null);
         } catch (err) {
@@ -52,7 +52,7 @@ export const useEvaluations = (submissionId = null) => {
             const config = {
                 headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
             };
-            await api.post('/evaluate/submit', evaluationData, config);
+            await api.post('/evaluations/submit', evaluationData, config);
             if (submissionId) fetchEvaluationsBySubmission();
             return { success: true };
         } catch (err) {

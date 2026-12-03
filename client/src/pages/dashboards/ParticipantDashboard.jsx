@@ -40,19 +40,20 @@ export default function ParticipantDashboard() {
             const res = await api.get('/teams/my', config);
 
             // Extract unique hackathons from teams
-            const teams = res.data;
-            const hacks = teams.map(team => {
-                return {
-                    ...team.hackathon,
-                    teamId: team._id,
-                    teamName: team.name,
-                    role: team.members.find(m => m.user === user?._id || m.user === user?.id)?.role || 'member'
-                };
-            }).filter((h, index, self) =>
-                index === self.findIndex((t) => (
-                    t._id === h._id
-                ))
-            );
+            const teams = Array.isArray(res.data) ? res.data : [];
+            const hacks = teams
+                .filter(team => team.hackathon && team.hackathon._id)
+                .map(team => {
+                    return {
+                        ...team.hackathon,
+                        teamId: team._id,
+                        teamName: team.name,
+                        role: (team.leader?._id || team.leader)?.toString() === (user?._id || user?.id)?.toString() ? 'leader' : 'member'
+                    };
+                })
+                .filter((h, index, self) =>
+                    index === self.findIndex((t) => t._id === h._id)
+                );
 
             setMyHackathons(hacks);
         } catch (err) {

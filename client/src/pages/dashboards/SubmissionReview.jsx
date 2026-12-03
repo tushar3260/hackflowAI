@@ -126,8 +126,8 @@ export default function SubmissionReview() {
                                 <td className="p-4 text-[var(--color-text-muted)]">{new Date(sub.submittedAt).toLocaleString()}</td>
                                 <td className="p-4">
                                     <div className="flex flex-wrap gap-2">
-                                        {rounds.find(r => r.order === selectedRound)?.submissionSchema?.length > 0 ? (
-                                            rounds.find(r => r.order === selectedRound).submissionSchema.map(field => {
+                                        {rounds.find(r => r.order === Number(selectedRound))?.submissionSchema?.length > 0 ? (
+                                            rounds.find(r => r.order === Number(selectedRound)).submissionSchema.map(field => {
                                                 const val = sub.submissionData?.[field.fieldKey];
                                                 if (!val) return null;
                                                 const isUrl = field.type === 'url' || field.type === 'github' || field.type === 'video';

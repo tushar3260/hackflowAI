@@ -155,7 +155,7 @@ export default function TeamPanel() {
                                                 <CardContent>
                                                     <div className="flex justify-between items-start mb-2">
                                                         <CardTitle>{team.name}</CardTitle>
-                                                        {team.leader._id === user._id && <Badge variant="warning">Leader</Badge>}
+                                                        {team.leader?._id === (user?._id || user?.id) && <Badge variant="warning">Leader</Badge>}
                                                     </div>
                                                     <p className="text-body-sm text-[var(--color-text-secondary)] mb-4">
                                                         Hackathon: <span className="text-[var(--color-primary)] font-medium">{team.hackathon?.title}</span>
@@ -184,7 +184,7 @@ export default function TeamPanel() {
                                                                     <div className="w-8 h-8 rounded-full bg-[var(--color-primary)]/10 flex items-center justify-center text-[var(--color-primary)] font-bold text-xs ring-1 ring-[var(--color-primary)]/20">
                                                                         <User size={14} />
                                                                     </div>
-                                                                    {member.name} {member._id === team.leader._id && <span className="text-caption text-[var(--color-text-muted)]">(Leader)</span>}
+                                                                    {member.name} {member._id === team.leader?._id && <span className="text-caption text-[var(--color-text-muted)]">(Leader)</span>}
                                                                 </li>
                                                             ))}
                                                         </ul>

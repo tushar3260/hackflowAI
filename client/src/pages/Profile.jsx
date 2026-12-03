@@ -1,5 +1,5 @@
 
-import React, { useState, useContext, useRef } from 'react';
+import React, { useState, useContext, useRef, useEffect } from 'react';
 import api from '../api/config';
 import { getFileUrl } from '../utils/fileUtils';
 import { Camera, Save, User, Mail, Lock, AlertCircle } from 'lucide-react';
@@ -32,6 +32,26 @@ export default function Profile() {
     const [message, setMessage] = useState({ type: '', text: '' });
 
     const fileInputRef = useRef(null);
+
+    useEffect(() => {
+        if (user) {
+            setFormData((prev) => ({
+                ...prev,
+                name: user.name || prev.name,
+                email: user.email || prev.email,
+                collegeName: user.collegeName || prev.collegeName,
+                course: user.course || prev.course,
+                yearOfStudy: user.yearOfStudy || prev.yearOfStudy,
+                phone: user.phone || prev.phone,
+                skills: user.skills ? (Array.isArray(user.skills) ? user.skills.join(', ') : user.skills) : prev.skills,
+                githubUrl: user.githubUrl || prev.githubUrl,
+                linkedinUrl: user.linkedinUrl || prev.linkedinUrl
+            }));
+            if (user.avatar) {
+                setPreviewUrl(getFileUrl(user.avatar));
+            }
+        }
+    }, [user]);
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });

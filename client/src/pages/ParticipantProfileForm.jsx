@@ -31,6 +31,21 @@ export default function ParticipantProfileForm() {
     const [error, setError] = useState(null);
 
     useEffect(() => {
+        if (user) {
+            setFormData((prev) => ({
+                fullName: prev.fullName || user.name || '',
+                collegeName: prev.collegeName || user.collegeName || '',
+                course: prev.course || user.course || '',
+                yearOfStudy: prev.yearOfStudy || user.yearOfStudy || '',
+                phone: prev.phone || user.phone || '',
+                skills: prev.skills || (user.skills ? (Array.isArray(user.skills) ? user.skills.join(', ') : user.skills) : ''),
+                githubUrl: prev.githubUrl || user.githubUrl || '',
+                linkedinUrl: prev.linkedinUrl || user.linkedinUrl || ''
+            }));
+        }
+    }, [user]);
+
+    useEffect(() => {
         const fetchLatestProfile = async () => {
             try {
                 const token = localStorage.getItem('token');

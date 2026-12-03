@@ -406,7 +406,8 @@ export default function OrganizerDashboard() {
                 <div className="flex flex-col gap-4">
                     {filteredHackathons.length > 0 ? (
                         filteredHackathons.map((event) => {
-                            const isOwner = event.createdBy?._id === user?._id || event.createdBy === user?._id;
+                            const currentUserId = user?._id || user?.id;
+                            const isOwner = (event.createdBy?._id || event.createdBy) === currentUserId;
                             const status = getHackathonStatus(event);
 
                             return (

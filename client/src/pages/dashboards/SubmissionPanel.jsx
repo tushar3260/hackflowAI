@@ -120,7 +120,7 @@ export default function SubmissionPanel() {
             const config = { headers: { Authorization: `Bearer ${token}` } };
             const res = await api.get(`/teams/my?hackathonId=${selectedHackathon}`, config);
             // API returns array, find the one for this hackathon
-            const team = res.data.find(t => t.hackathon._id === selectedHackathon || t.hackathon === selectedHackathon);
+            const team = res.data.find(t => t.hackathon && (t.hackathon._id === selectedHackathon || t.hackathon === selectedHackathon));
             setMyTeam(team);
         } catch (err) { console.error(err); }
     }, [selectedHackathon]);
@@ -317,7 +317,33 @@ export default function SubmissionPanel() {
                                                     variant={isExpanded ? "secondary" : (sub ? "outline" : "primary")}
                                                     size="sm"
                                                     disabled={!isOpen && !sub}
-                                                    onClick={() => setActiveRoundId(isExpanded ? null : round._id)}
+                                                    onClick={() => {
+                                                        if (isExpanded) {
+                                                            setActiveRoundId(null);
+                                                        } else {
+                                                            // Pre-populate existing text/url values when updating a submission
+                                                            if (sub) {
+                                                                const prefilled = {
+                                                                    notesText: sub.notesText || '',
+                                                                    githubUrl: sub.githubUrl || '',
+                                                                    demoVideoUrl: sub.demoVideoUrl || ''
+                                                                };
+                                                                if (round.submissionSchema && sub.submissionData) {
+                                                                    round.submissionSchema.forEach((field) => {
+                                                                        if (field.type !== 'file' && field.type !== 'ppt' && sub.submissionData[field.fieldKey]) {
+                                                                            prefilled[field.fieldKey] = sub.submissionData[field.fieldKey];
+                                                                        }
+                                                                    });
+                                                                }
+                                                                setFormData(prefilled);
+                                                            } else {
+                                                                setFormData({ notesText: '', githubUrl: '', demoVideoUrl: '', ppt: null, document: null });
+                                                            }
+                                                            setError('');
+                                                            setMessage('');
+                                                            setActiveRoundId(round._id);
+                                                        }
+                                                    }}
                                                     className="w-full md:w-auto"
                                                 >
                                                     {isExpanded ? 'Close Form' : (sub ? `Update Submission (v${sub.version + 1})` : 'Submit Work')}

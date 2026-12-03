@@ -92,7 +92,7 @@ export default function OrganizerTeams() {
                                 <td className="p-4">
                                     <div className="flex items-center gap-2">
                                         <div className="w-6 h-6 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex items-center justify-center text-xs font-bold ring-1 ring-[var(--color-primary)]/20">
-                                            {team.leader?.name.charAt(0)}
+                                            {team.leader?.name?.charAt(0) || '?'}
                                         </div>
                                         <span className="text-body-sm text-[var(--color-text-primary)]">{team.leader?.name}</span>
                                     </div>
@@ -101,7 +101,7 @@ export default function OrganizerTeams() {
                                     <div className="flex -space-x-2">
                                         {team.members.map((m, i) => (
                                             <div key={i} className="w-8 h-8 rounded-full bg-[var(--color-bg-surface)] border-2 border-[var(--color-bg-muted)] flex items-center justify-center text-xs font-bold text-[var(--color-text-secondary)] shadow-sm hover:scale-110 transition-transform z-10 hover:z-20 cursor-default" title={m.name}>
-                                                {m.name.charAt(0)}
+                                                {m?.name?.charAt(0) || '?'}
                                             </div>
                                         ))}
                                     </div>
