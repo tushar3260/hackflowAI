@@ -55,7 +55,7 @@ graph TD
 *   **Database:** MongoDB via Mongoose ODM
 *   **File Storage:** Multer (multipart form handling) + Multer Storage Cloudinary (for direct image/PDF/video uploads)
 *   **Authentication:** JSON Web Tokens (JWT) + Google Auth Library (for Google OAuth 2.0 verification)
-*   **Security & Utilities:** Bcryptjs (password hashing), Nodemailer (OTP delivery for email verification), Cors.
+*   **Security & Utilities:** Bcryptjs (password hashing), Nodemailer (transactional email delivery for OTP verification, password reset, and judge invitations), Cors.
 
 ### AI Service (Flask Machine Learning)
 *   **Framework:** Flask (Python)
