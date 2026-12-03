@@ -12,6 +12,14 @@ router.post('/reset-password', resetPassword);
 router.post('/login', loginUser);
 router.post('/google', googleLogin);
 router.get('/me', protect, getMe);
-router.put('/profile', protect, upload.single('avatar'), updateProfile);
+router.put(
+    '/profile',
+    protect,
+    upload.fields([
+        { name: 'avatar', maxCount: 1 },
+        { name: 'resume', maxCount: 1 }
+    ]),
+    updateProfile
+);
 
 export default router;

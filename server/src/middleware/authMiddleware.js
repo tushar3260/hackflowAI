@@ -17,6 +17,9 @@ export const protect = async (req, res, next) => {
 
             // Get user from the token in case user was deleted or role changed
             req.user = await User.findById(decoded.id).select('-password');
+            if (!req.user) {
+                return res.status(401).json({ message: 'Not authorized, user account no longer exists' });
+            }
             next();
         } catch (error) {
             console.error(error);
