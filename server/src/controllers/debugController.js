@@ -21,6 +21,11 @@ export const runAiAnalysis = async (req, res) => {
             return res.status(404).json({ message: 'Hackathon not found' });
         }
 
+        // Verify organizer owns this hackathon
+        if (hackathon.createdBy.toString() !== req.user.id) {
+            return res.status(403).json({ message: 'FORBIDDEN_NOT_OWNER: You can only manage hackathons you created.' });
+        }
+
         // Find the round to get criteria
         const round = hackathon.rounds.find(r => r.order === submission.roundIndex);
         if (!round) {
@@ -35,7 +40,7 @@ export const runAiAnalysis = async (req, res) => {
         let judgeTotal = 0;
         if (evaluations.length > 0) {
             // Average of judge totals
-            const sum = evaluations.reduce((acc, curr) => acc + curr.totalScore, 0);
+            const sum = evaluations.reduce((acc, curr) => acc + (curr.judgeTotal || 0), 0);
             judgeTotal = sum / evaluations.length;
         }
 

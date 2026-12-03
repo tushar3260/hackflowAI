@@ -119,6 +119,8 @@ export const getParticipationData = async (req, res) => {
             const submissionData = submission ? {
                 _id: submission._id,
                 status: submission.status,
+                version: submission.version,
+                isLocked: submission.isLocked,
                 submittedAt: submission.submittedAt,
                 pptUrl: submission.pptUrl,
                 githubUrl: submission.githubUrl,

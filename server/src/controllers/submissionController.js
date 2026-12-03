@@ -12,8 +12,18 @@ export const submitWork = async (req, res) => {
     try {
         const { hackathonId, roundIndex, notesText, githubUrl, demoVideoUrl } = req.body;
 
-        // Files are in req.files (array) or req.file (single) - we likely used .fields() in route
-        const files = req.files || {};
+        // Normalize req.files whether multer used upload.any() (Array) or upload.fields() (Object)
+        const files = {};
+        if (Array.isArray(req.files)) {
+            for (const file of req.files) {
+                if (!files[file.fieldname]) {
+                    files[file.fieldname] = [];
+                }
+                files[file.fieldname].push(file);
+            }
+        } else if (req.files && typeof req.files === 'object') {
+            Object.assign(files, req.files);
+        }
 
         if (!hackathonId || roundIndex === undefined) {
             return res.status(400).json({ message: 'Hackathon ID and Round Index are required' });
@@ -38,7 +48,10 @@ export const submitWork = async (req, res) => {
         const hackathon = await Hackathon.findById(hackathonId);
         if (!hackathon) return res.status(404).json({ message: 'Hackathon not found' });
 
-        const round = hackathon.rounds.find(r => r.order === parseInt(roundIndex)); // Assuming roundIndex matches order or array index? 
+        const round = hackathon.rounds.find(r => r.order === parseInt(roundIndex));
+        if (!round) {
+            return res.status(404).json({ message: 'Round not found' });
+        }
         // User requirements said "roundIndex". Let's assume it maps to the rounds array index for simplicity or 'order'.
         // Let's use array index to match "roundIndex" usually implying 0-based index. 
         // However, user said "Read round deadline from hackathon round config". 

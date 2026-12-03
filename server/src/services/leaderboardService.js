@@ -3,10 +3,10 @@ import Team from '../models/Team.js';
 import Submission from '../models/Submission.js';
 import Evaluation from '../models/Evaluation.js';
 import Hackathon from '../models/Hackathon.js';
+import { calculateFinalScore, calculateWeightedScore } from './scoringService.js';
 
-// CONFIG: Split between Judge and AI scores
-const JUDGE_WEIGHT = 0.7; // 70%
-const AI_WEIGHT = 0.3;    // 30%
+const DEFAULT_JUDGE_WEIGHT = 0.7;
+const DEFAULT_AI_WEIGHT = 0.3;
 
 export const generateLeaderboard = async (hackathonId) => {
     try {
@@ -34,33 +34,49 @@ export const generateLeaderboard = async (hackathonId) => {
                 });
 
                 let judgeAverage = 0;
-                let aiScore = 0;
+                let aiScoreVal = null;
 
-                // Fetch Evaluations
+                // Fetch Evaluations (use raw judgeTotal to avoid double-counting AI score)
                 if (submission) {
                     const evaluations = await Evaluation.find({ submission: submission._id });
                     if (evaluations.length > 0) {
-                        const sumJudges = evaluations.reduce((acc, curr) => acc + curr.finalTotal, 0);
+                        const sumJudges = evaluations.reduce((acc, curr) => acc + (curr.judgeTotal ?? 0), 0);
                         judgeAverage = sumJudges / evaluations.length;
                     }
 
                     // AI Score (stored directly on submission)
-                    if (submission.aiScore && submission.aiScore.totalAiScore) {
-                        aiScore = submission.aiScore.totalAiScore;
+                    if (submission.aiScore && typeof submission.aiScore.totalAiScore === 'number') {
+                        aiScoreVal = submission.aiScore.totalAiScore;
                     }
                 }
 
-                // 4. Calculate Round Score
-                // Formula: (AvgJudge * 0.7) + (AI * 0.3)
-                // Normalize to round max score if needed, but let's assume raw scores align with maxMarks
+                const scoringMode = round.scoringMode || 'hybrid';
+                const judgeWeight = round.judgeWeight !== undefined ? round.judgeWeight : DEFAULT_JUDGE_WEIGHT;
+                const aiWeight = round.aiWeight !== undefined ? round.aiWeight : DEFAULT_AI_WEIGHT;
+                const aiScore = aiScoreVal !== null ? aiScoreVal : 0;
 
-                const judgeContribution = judgeAverage * JUDGE_WEIGHT;
-                const aiContribution = aiScore * AI_WEIGHT;
-                const finalRoundScore = judgeContribution + aiContribution;
+                const finalRoundScore = calculateFinalScore(judgeAverage, aiScoreVal, {
+                    mode: scoringMode,
+                    aiWeight,
+                    judgeWeight
+                });
 
-                // 5. Apply Hackathon Round Weightage
-                // e.g. Round 1 is 30%, Round 2 is 70%
-                const weightedRoundScore = (finalRoundScore * round.weightagePercent) / 100;
+                let judgeContribution = 0;
+                let aiContribution = 0;
+                if (scoringMode === 'ai_only') {
+                    aiContribution = aiScore;
+                } else if (scoringMode === 'judge_only') {
+                    judgeContribution = judgeAverage;
+                } else if (aiScoreVal === null) {
+                    judgeContribution = judgeAverage;
+                } else {
+                    judgeContribution = judgeAverage * judgeWeight;
+                    aiContribution = aiScore * aiWeight;
+                }
+
+                const weightedRoundScore = round.maxScore > 0
+                    ? calculateWeightedScore(finalRoundScore, round.maxScore, round.weightagePercent)
+                    : (finalRoundScore * round.weightagePercent) / 100;
 
                 totalWeightedScore += weightedRoundScore;
 
@@ -69,7 +85,7 @@ export const generateLeaderboard = async (hackathonId) => {
                     roundName: round.name,
                     maxRoundScore: round.maxScore,
                     weightagePercent: round.weightagePercent,
-                    totalJudgeScore: judgeAverage, // Storing average here for display simplicity
+                    totalJudgeScore: judgeAverage,
                     averageJudgeScore: judgeAverage,
                     aiScore,
                     judgeContribution,
@@ -95,9 +111,13 @@ export const generateLeaderboard = async (hackathonId) => {
         // 6. Sort by Total Score (Descending)
         leaderboardRows.sort((a, b) => b.totalScore - a.totalScore);
 
-        // 7. Assign Ranks
+        // 7. Assign Ranks (standard competition ranking for ties)
         leaderboardRows.forEach((row, index) => {
-            row.rank = index + 1;
+            if (index > 0 && row.totalScore === leaderboardRows[index - 1].totalScore) {
+                row.rank = leaderboardRows[index - 1].rank;
+            } else {
+                row.rank = index + 1;
+            }
         });
 
         // 8. Save Snapshot

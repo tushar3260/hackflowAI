@@ -37,8 +37,12 @@ export const createTeam = async (req, res) => {
 
         // Process invites if provided
         if (invites && Array.isArray(invites) && invites.length > 0) {
+            const normalizedInvites = invites
+                .filter((e) => typeof e === 'string')
+                .map((e) => e.toLowerCase().trim())
+                .filter(Boolean);
             // Find users by email
-            const invitedUsers = await User.find({ email: { $in: invites } });
+            const invitedUsers = await User.find({ email: { $in: normalizedInvites } });
 
             for (const invitedUser of invitedUsers) {
                 // Skip if invited user is the creator (already added)
@@ -96,7 +100,7 @@ export const joinTeamByCode = async (req, res) => {
             return res.status(400).json({ message: 'Please provide a team code' });
         }
 
-        const team = await Team.findOne({ teamCode });
+        const team = await Team.findOne({ teamCode: teamCode.trim().toUpperCase() });
 
         if (!team) {
             return res.status(404).json({ message: 'Team not found with that code' });
@@ -108,7 +112,7 @@ export const joinTeamByCode = async (req, res) => {
         }
 
         // Check if user is already in THIS team
-        if (team.members.includes(req.user.id)) {
+        if (team.members.some(member => member.toString() === req.user.id)) {
             return res.status(400).json({ message: 'You are already in this team' });
         }
 

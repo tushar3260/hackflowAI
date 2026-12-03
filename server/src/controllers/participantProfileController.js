@@ -26,7 +26,9 @@ export const createOrUpdateProfile = async (req, res) => {
             course,
             yearOfStudy,
             phone,
-            skills: skills ? skills.split(',').map(s => s.trim()) : [],
+            skills: Array.isArray(skills)
+                ? skills.map(s => String(s).trim()).filter(Boolean)
+                : (typeof skills === 'string' ? skills.split(',').map(s => s.trim()).filter(Boolean) : []),
             githubUrl,
             linkedinUrl,
             status: 'completed'
@@ -58,6 +60,9 @@ export const createOrUpdateProfile = async (req, res) => {
 
     } catch (error) {
         console.error(error);
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({ message: error.message });
+        }
         res.status(500).json({ message: 'Server Error' });
     }
 };
