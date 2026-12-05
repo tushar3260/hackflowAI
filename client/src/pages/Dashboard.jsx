@@ -5,7 +5,7 @@ import AuthContext from '../context/AuthContext';
 import OrganizerDashboard from './dashboards/OrganizerDashboard';
 import JudgeDashboard from './dashboards/JudgeDashboard';
 import ParticipantDashboard from './dashboards/ParticipantDashboard';
-
+//dashboard
 export default function Dashboard() {
     const { user, loading } = useContext(AuthContext);
 
