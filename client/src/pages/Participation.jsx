@@ -45,7 +45,7 @@ export default function Participation() {
         fetchData();
     }, [id, navigate]);
 
-    // Auto-Scroll to Active Round
+    // Auto-Scroll to Active Round and show data
     useEffect(() => {
         if (!loading && data) {
             setTimeout(() => {
