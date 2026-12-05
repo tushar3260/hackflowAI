@@ -2,6 +2,7 @@ import Evaluation from '../models/Evaluation.js';
 import Submission from '../models/Submission.js';
 import Hackathon from '../models/Hackathon.js';
 import * as scoringService from '../services/scoringService.js';
+import { generateLeaderboard } from '../services/leaderboardService.js';
 
 // @desc    Submit evaluation
 // @route   POST /api/evaluations/submit
@@ -133,7 +134,17 @@ export const submitEvaluation = async (req, res) => {
         };
         await submission.save();
 
-        res.status(200).json(evaluation);
+        try {
+            await generateLeaderboard(hackathon._id);
+            res.status(200).json(evaluation);
+        } catch (leaderboardError) {
+            console.error('Evaluation saved, but leaderboard refresh failed:', leaderboardError);
+            res.status(200).json({
+                ...(evaluation.toObject?.() ?? evaluation),
+                leaderboardUpdated: false,
+                leaderboardWarning: 'Evaluation saved, but leaderboard refresh failed'
+            });
+        }
 
     } catch (error) {
         console.error(error);

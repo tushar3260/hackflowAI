@@ -26,6 +26,7 @@ import {
 import { protect } from '../src/middleware/authMiddleware.js';
 import { judgeHackathonGuard } from '../src/middleware/judgeMiddleware.js';
 import { generateLeaderboard } from '../src/services/leaderboardService.js';
+import { submitEvaluation } from '../src/controllers/evaluationController.js';
 import { _setEmailTransporter, _resetEmailTransporter } from '../src/utils/emailService.js';
 
 const ORIGINAL_ENV = { ...process.env };
@@ -389,6 +390,86 @@ test('generateLeaderboard uses judgeTotal without double-counting AI score and h
     assert.equal(snapshot.rows[0].rank, 1);
     assert.equal(snapshot.rows[1].rank, 1);
     assert.ok(savedSnapshot);
+});
+
+test('submitEvaluation refreshes leaderboard immediately after saving judge marks', async () => {
+    const criterion = {
+        _id: { toString: () => 'crit_1' },
+        title: 'Innovation',
+        maxMarks: 100
+    };
+    const hackathon = {
+        _id: 'hack_submit',
+        judges: [{ toString: () => 'judge_1' }],
+        roundJudges: new Map(),
+        rounds: [{
+            order: 1,
+            name: 'Round 1',
+            status: 'judging',
+            scoringMode: 'judge_only',
+            judgeWeight: 1,
+            aiWeight: 0,
+            maxScore: 100,
+            weightagePercent: 100,
+            criteria: [criterion]
+        }]
+    };
+    const submission = {
+        _id: 'sub_1',
+        team: 'team_1',
+        hackathon: 'hack_submit',
+        roundIndex: 1,
+        aiScore: null,
+        judgeScore: null,
+        async save() {
+            return this;
+        }
+    };
+
+    stubMethod(Hackathon, 'findById', async () => hackathon);
+    stubMethod(Submission, 'findById', async () => submission);
+    stubMethod(Submission, 'findOne', async () => submission);
+    stubMethod(Submission, 'find', async () => [submission]);
+    stubMethod(Team, 'find', () => ({
+        populate: async () => [{
+            _id: 'team_1',
+            name: 'Team One',
+            teamCode: 'TEAM1',
+            members: []
+        }]
+    }));
+    stubMethod(Evaluation, 'findOne', async () => null);
+    stubMethod(Evaluation, 'create', async (doc) => ({
+        ...doc,
+        toObject() {
+            return doc;
+        }
+    }));
+    stubMethod(Evaluation, 'find', async () => [{
+        judgeTotal: 80,
+        finalTotal: 80
+    }]);
+
+    let savedSnapshot = null;
+    stubMethod(LeaderboardSnapshot, 'create', async (doc) => {
+        savedSnapshot = doc;
+        return doc;
+    });
+
+    const res = createMockRes();
+    await submitEvaluation({
+        user: { id: 'judge_1', role: 'judge' },
+        body: {
+            submissionId: 'sub_1',
+            hackathonId: 'hack_submit',
+            scores: [{ criteriaId: 'crit_1', givenMarks: 80, comment: 'Good' }],
+            comments: 'Evaluated via Web'
+        }
+    }, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(submission.judgeScore.status, 'scored');
+    assert.equal(savedSnapshot.rows[0].totalScore, 80);
 });
 
 test('getJudgeStats calculates real completed and pending review counts', async () => {

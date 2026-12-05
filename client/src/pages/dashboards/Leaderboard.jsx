@@ -32,6 +32,20 @@ const Leaderboard = () => {
         }
     };
 
+    const handleRefresh = async () => {
+        if (user?.role === 'organizer') {
+            try {
+                const token = localStorage.getItem('token');
+                await api.post(`/leaderboard/${hackathonId}/refresh`, {}, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+            } catch (error) {
+                console.error('Error refreshing leaderboard:', error);
+            }
+        }
+        await fetchLeaderboard();
+    };
+
     useEffect(() => {
         fetchLeaderboard();
         // Auto-refresh every 30 seconds
@@ -81,7 +95,7 @@ const Leaderboard = () => {
                         <Button
                             variant="primary"
                             size="sm"
-                            onClick={fetchLeaderboard}
+                            onClick={handleRefresh}
                             className="shadow-lg shadow-indigo-500/20"
                         >
                             Refresh Now
